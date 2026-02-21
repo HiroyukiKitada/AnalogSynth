@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Modern Analog Synth</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --panel-bg: #1e1e1e;
+            --accent-color: #ff2a2a;
+            --text-color: #f0f0f0;
+            --knob-track: #333;
+            --key-white: #ffffff;
+            --key-white-pressed: #e0e0e0;
+            --key-black: #222222;
+            --key-black-pressed: #000000;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px 10px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            letter-spacing: 2px;
+            font-weight: 300;
+            color: var(--accent-color);
+            text-transform: uppercase;
+        }
+
+        .synth-container {
+            background-color: var(--panel-bg);
+            border-radius: 12px;
+            padding: 20px;
+            width: 100%;
+            max-width: 600px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .modules {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .module {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 15px;
+            border-radius: 8px;
+            border-top: 2px solid #333;
+        }
+
+        .module h2 {
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+            color: #888;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .control-group label {
+            font-size: 0.8rem;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            background: var(--knob-track);
+            border: none;
+            border-radius: 4px;
+            color: var(--text-color);
+            padding: 8px;
+            font-size: 0.9rem;
+            outline: none;
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            height: 6px;
+            padding: 0;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--accent-color);
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+
+        /* Keyboard Layout */
+        .keyboard {
+            display: flex;
+            position: relative;
+            height: 180px;
+            border-radius: 0 0 8px 8px;
+            overflow: hidden;
+            background: #000;
+            border: 1px solid #333;
+        }
+
+        .key-white {
+            flex: 1;
+            background-color: var(--key-white);
+            border-right: 1px solid #ccc;
+            border-bottom: 1px solid #ccc;
+            border-radius: 0 0 4px 4px;
+            z-index: 1;
+            cursor: pointer;
+            transition: background 0.1s;
+        }
+        .key-white:last-child {
+            border-right: none;
+        }
+        .key-white.active {
+            background-color: var(--key-white-pressed);
+        }
+
+        .key-black {
+            position: absolute;
+            width: calc(100% / 8 * 0.6);
+            height: 60%;
+            background-color: var(--key-black);
+            z-index: 2;
+            border-radius: 0 0 4px 4px;
+            cursor: pointer;
+            box-shadow: inset -1px -2px 5px rgba(255,255,255,0.1), 2px 2px 5px rgba(0,0,0,0.5);
+            transition: background 0.1s;
+        }
+        .key-black.active {
+            background-color: var(--key-black-pressed);
+            box-shadow: inset -1px -1px 2px rgba(255,255,255,0.1);
+        }
+
+        /* Black keys positioning (1 octave starting from C) */
+        .k-cs { left: calc(100% / 8 * 1 - (100% / 8 * 0.3)); }
+        .k-ds { left: calc(100% / 8 * 2 - (100% / 8 * 0.3)); }
+        .k-fs { left: calc(100% / 8 * 4 - (100% / 8 * 0.3)); }
+        .k-gs { left: calc(100% / 8 * 5 - (100% / 8 * 0.3)); }
+        .k-as { left: calc(100% / 8 * 6 - (100% / 8 * 0.3)); }
+
+    </style>
+</head>
+<body>
+
+    <h1>Analog Synth</h1>
+
+    <div class="synth-container">
+        <div class="modules">
+            <div class="module">
+                <h2>VCO</h2>
+                <div class="control-group">
+                    <label>Waveform</label>
+                    <select id="waveform">
+                        <option value="sawtooth">Sawtooth</option>
+                        <option value="square">Square</option>
+                        <option value="triangle">Triangle</option>
+                        <option value="sine">Sine</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>Octave <span id="octave-val">0</span></label>
+                    <input type="range" id="octave" min="-2" max="2" value="0" step="1">
+                </div>
+            </div>
+
+            <div class="module">
+                <h2>VCF</h2>
+                <div class="control-group">
+                    <label>Cutoff <span id="cutoff-val">2000</span>Hz</label>
+                    <input type="range" id="cutoff" min="20" max="10000" value="2000">
+                </div>
+                <div class="control-group">
+                    <label>Resonance <span id="res-val">5</span></label>
+                    <input type="range" id="resonance" min="0" max="30" value="5" step="0.1">
+                </div>
+            </div>
+
+            <div class="module">
+                <h2>VCA (EG)</h2>
+                <div class="control-group">
+                    <label>Attack <span id="atk-val">0.05</span>s</label>
+                    <input type="range" id="attack" min="0.01" max="2" value="0.05" step="0.01">
+                </div>
+                <div class="control-group">
+                    <label>Release <span id="rel-val">0.3</span>s</label>
+                    <input type="range" id="release" min="0.01" max="3" value="0.3" step="0.01">
+                </div>
+            </div>
+        </div>
+
+        <div class="keyboard" id="keyboard">
+            <div class="key-white" data-note="C4" data-freq="261.63"></div>
+            <div class="key-black k-cs" data-note="C#4" data-freq="277.18"></div>
+            <div class="key-white" data-note="D4" data-freq="293.66"></div>
+            <div class="key-black k-ds" data-note="D#4" data-freq="311.13"></div>
+            <div class="key-white" data-note="E4" data-freq="329.63"></div>
+            <div class="key-white" data-note="F4" data-freq="349.23"></div>
+            <div class="key-black k-fs" data-note="F#4" data-freq="369.99"></div>
+            <div class="key-white" data-note="G4" data-freq="392.00"></div>
+            <div class="key-black k-gs" data-note="G#4" data-freq="415.30"></div>
+            <div class="key-white" data-note="A4" data-freq="440.00"></div>
+            <div class="key-black k-as" data-note="A#4" data-freq="466.16"></div>
+            <div class="key-white" data-note="B4" data-freq="493.88"></div>
+            <div class="key-white" data-note="C5" data-freq="523.25"></div>
+        </div>
+    </div>
+
+    <script>
+        // Web Audio API Setup
+        let audioCtx;
+        let masterGain;
+        
+        let currentOsc = null;
+        let currentGain = null;
+        let currentKey = null;
+
+        // Initialize Audio Context on first interaction (browser requirement)
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                masterGain = audioCtx.createGain();
+                masterGain.gain.value = 0.5; // Master volume
+                masterGain.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // UI Value Updates
+        const updateUI = (id, valId) => {
+            const el = document.getElementById(id);
+            const valEl = document.getElementById(valId);
+            el.addEventListener('input', (e) => {
+                valEl.textContent = e.target.value;
+                // Live update for filter if note is playing
+                if (currentGain && id === 'cutoff') currentGain.filter.frequency.setTargetAtTime(e.target.value, audioCtx.currentTime, 0.05);
+                if (currentGain && id === 'resonance') currentGain.filter.Q.setTargetAtTime(e.target.value, audioCtx.currentTime, 0.05);
+            });
+        };
+
+        updateUI('octave', 'octave-val');
+        updateUI('cutoff', 'cutoff-val');
+        updateUI('resonance', 'res-val');
+        updateUI('attack', 'atk-val');
+        updateUI('release', 'rel-val');
+
+        // Note On
+        function playNote(freq, keyElement) {
+            initAudio();
+            if (currentKey === keyElement) return; // Prevent retrig if same key held
+            
+            // Monophonic: Stop previous note gracefully
+            if (currentOsc) {
+                stopNote(true);
+            }
+
+            currentKey = keyElement;
+            keyElement.classList.add('active');
+
+            const osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            const vca = audioCtx.createGain();
+
+            // Get Settings
+            const waveform = document.getElementById('waveform').value;
+            const octaveShift = parseInt(document.getElementById('octave').value);
+            const cutoff = parseFloat(document.getElementById('cutoff').value);
+            const resonance = parseFloat(document.getElementById('resonance').value);
+            const attack = parseFloat(document.getElementById('attack').value);
+
+            // Apply Octave Shift
+            const adjustedFreq = freq * Math.pow(2, octaveShift);
+
+            // Oscillator config
+            osc.type = waveform;
+            osc.frequency.value = adjustedFreq;
+
+            // Filter config
+            filter.type = 'lowpass';
+            filter.frequency.value = cutoff;
+            filter.Q.value = resonance;
+
+            // VCA (Envelope) config
+            vca.gain.setValueAtTime(0, audioCtx.currentTime);
+            vca.gain.linearRampToValueAtTime(1, audioCtx.currentTime + attack);
+
+            // Routing: Osc -> Filter -> VCA -> Master
+            osc.connect(filter);
+            filter.connect(vca);
+            vca.connect(masterGain);
+
+            osc.start();
+
+            currentOsc = osc;
+            currentGain = { vca: vca, filter: filter }; // Store references
+        }
+
+        // Note Off
+        function stopNote(isRetrig = false) {
+            if (!currentOsc || !currentGain) return;
+
+            const release = parseFloat(document.getElementById('release').value);
+            const oscToStop = currentOsc;
+            const vcaToStop = currentGain.vca;
+
+            // Envelope Release
+            vcaToStop.gain.cancelScheduledValues(audioCtx.currentTime);
+            vcaToStop.gain.setValueAtTime(vcaToStop.gain.value, audioCtx.currentTime);
+            vcaToStop.gain.linearRampToValueAtTime(0, audioCtx.currentTime + release);
+
+            oscToStop.stop(audioCtx.currentTime + release);
+
+            if (currentKey) {
+                currentKey.classList.remove('active');
+            }
+
+            if (!isRetrig) {
+                currentOsc = null;
+                currentGain = null;
+                currentKey = null;
+            }
+        }
+
+        // Event Listeners for Keyboard
+        const keys = document.querySelectorAll('.key-white, .key-black');
+        
+        const handleInteractionStart = (e) => {
+            e.preventDefault(); // Prevent scrolling on touch
+            let target = e.target;
+            if (e.touches) {
+                // Handle touch dragging over keys
+                const touch = e.touches[0];
+                target = document.elementFromPoint(touch.clientX, touch.clientY);
+            }
+            if (target && target.hasAttribute('data-freq')) {
+                playNote(parseFloat(target.getAttribute('data-freq')), target);
+            }
+        };
+
+        const handleInteractionEnd = (e) => {
+            e.preventDefault();
+            stopNote();
+        };
+
+        // Mouse Events
+        keys.forEach(key => {
+            key.addEventListener('mousedown', handleInteractionStart);
+            key.addEventListener('mouseenter', (e) => {
+                if (e.buttons === 1) handleInteractionStart(e); // Play if mouse dragged
+            });
+            key.addEventListener('mouseup', handleInteractionEnd);
+            key.addEventListener('mouseleave', (e) => {
+                if (e.buttons === 1) handleInteractionEnd(e);
+            });
+        });
+
+        // Touch Events
+        const keyboard = document.getElementById('keyboard');
+        keyboard.addEventListener('touchstart', handleInteractionStart, {passive: false});
+        keyboard.addEventListener('touchmove', handleInteractionStart, {passive: false});
+        keyboard.addEventListener('touchend', handleInteractionEnd);
+        keyboard.addEventListener('touchcancel', handleInteractionEnd);
+
+    </script>
+</body>
+</html>
